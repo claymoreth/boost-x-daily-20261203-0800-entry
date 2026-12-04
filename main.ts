@@ -10,11 +10,27 @@
 // Run it the way the grader does:
 //   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const botDir = process.env.MAKEFUN_BOT_DIR ?? '/bot';
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Guard: refuse to hand in a malformed list. The house reads POSTS.json from
+// the repository, so a bad file here means a refused entry, not a silent pass.
+const source = join(botDir, 'POSTS.json');
+const parsed: unknown = JSON.parse(readFileSync(source, 'utf8'));
+if (
+  typeof parsed !== 'object' || parsed === null ||
+  !Array.isArray((parsed as { posts?: unknown }).posts) ||
+  (parsed as { posts: unknown[] }).posts.length < 1 ||
+  (parsed as { posts: unknown[] }).posts.length > 4 ||
+  !(parsed as { posts: unknown[] }).posts.every(
+    (u) => typeof u === 'string' && /^https:\/\/x\.com\/[^/]+\/status\/\d+$/.test(u),
+  )
+) {
+  throw new Error('POSTS.json must be {"posts": ["https://x.com/<handle>/status/<id>", ...]} with 1 to 4 entries');
+}
+
 mkdirSync(outputDir, { recursive: true });
-copyFileSync(join(botDir, 'POSTS.json'), join(outputDir, 'POSTS.json'));
+copyFileSync(source, join(outputDir, 'POSTS.json'));
